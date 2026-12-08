@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"ngrok/version"
 	"os"
+	"path/filepath"
 	"strings"
 )
 
@@ -71,6 +72,16 @@ func ParseArgs() (opts *Options, err error) {
 		fmt.Fprintf(os.Stderr, usage1, os.Args[0])
 		flag.PrintDefaults()
 		fmt.Fprintf(os.Stderr, usage2)
+	}
+
+	// Android app domain may not exec app-data ELFs directly (SELinux w^x); the host
+	// loads them via an explicit `/system/bin/linker64 <elf> <args...>` invocation,
+	// which keeps the RAW exec argv: os.Args[0] is linker64 and the real program
+	// path sits at os.Args[1]. Shift once so the rest of the parsing sees the
+	// normal "program, flags, subcommand" shape (a direct PT_INTERP exec is
+	// unaffected: its os.Args[0] is the program itself, not linker64).
+	if filepath.Base(os.Args[0]) == "linker64" && len(os.Args) > 1 {
+		os.Args = append([]string{os.Args[1]}, os.Args[2:]...)
 	}
 
 	// Go's flag package stops at the first positional argument, so
