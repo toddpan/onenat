@@ -99,6 +99,7 @@ release-clients: deps
 	GOOS=darwin  GOARCH=amd64 $(GO) build -tags '$(BUILDTAGS)' -o dl/onenat-client_darwin_amd64     ngrok/main/ngrok
 	GOOS=windows GOARCH=amd64 $(GO) build -tags '$(BUILDTAGS)' -o dl/onenat-client_windows_amd64.exe ngrok/main/ngrok
 	GOOS=windows GOARCH=arm64 $(GO) build -tags '$(BUILDTAGS)' -o dl/onenat-client_windows_arm64.exe ngrok/main/ngrok
+	GOOS=android GOARCH=arm64 CGO_ENABLED=0 $(GO) build -tags '$(BUILDTAGS)' -o dl/onenat-client_android_arm64  ngrok/main/ngrok
 
 # 本地调试版客户端 (debug tag ⇒ 跳过服务端证书校验, 仅供自测/联调)
 # 刻意写到 dl-debug/ 而不是 dl/: dl/ 是服务端 /dl/ 端点对外下发的目录,
@@ -113,13 +114,14 @@ debug-clients: deps
 	GOOS=darwin  GOARCH=amd64 $(GO) build -tags '$(BUILDTAGS)' -o dl-debug/onenat-client_darwin_amd64     ngrok/main/ngrok
 	GOOS=windows GOARCH=amd64 $(GO) build -tags '$(BUILDTAGS)' -o dl-debug/onenat-client_windows_amd64.exe ngrok/main/ngrok
 	GOOS=windows GOARCH=arm64 $(GO) build -tags '$(BUILDTAGS)' -o dl-debug/onenat-client_windows_arm64.exe ngrok/main/ngrok
+	GOOS=android GOARCH=arm64 CGO_ENABLED=0 $(GO) build -tags '$(BUILDTAGS)' -o dl-debug/onenat-client_android_arm64  ngrok/main/ngrok
 
 # ---------------------------------------------------------------------------
 # GitHub Release 资产
 # ---------------------------------------------------------------------------
 
 # 产出 Release 资产 (裸二进制 + .tar.gz/.zip 归档 + sha256 校验清单) 到
-# $(DIST_ROOT)/$(TAG)/。前置: release-clients 已把 7 个平台产物放进 dl/。
+# $(DIST_ROOT)/$(TAG)/。前置: release-clients 已把 8 个平台产物放进 dl/。
 #   make release-assets                    # 用 version.go 派生的默认 tag
 #   make release-assets TAG=r2026.11.06    # 指定 tag
 #   make release-assets DRY_RUN=1          # 只看不写

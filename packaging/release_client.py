@@ -59,6 +59,7 @@ PLATFORMS = (
     ("darwin", "amd64"),
     ("windows", "amd64"),
     ("windows", "arm64"),
+    ("android", "arm64"),
 )
 
 # 归档内的成员名。历史 release 的 tarball 里装的是改名前的 `ngrok`,
@@ -194,7 +195,7 @@ def collect_plan(dl_dir, allow_missing=False):
         plan.append((os_name, arch, src, bn, archive_name(os_name, arch)))
     if missing and not allow_missing:
         eprint("[错误] dl/ 目录缺少以下平台产物: %s" % ", ".join(missing))
-        eprint("       请先执行 `make release-clients` (交叉编译 7 个平台, -tags release)。")
+        eprint("       请先执行 `make release-clients` (交叉编译 8 个平台, -tags release)。")
         eprint("       确实只想发部分平台时加 --allow-missing。")
         sys.exit(2)
     return plan, missing, fixtures
@@ -320,10 +321,10 @@ def selftest():
         records = build_assets(plan, staging, mtime)
         write_checksums(records, staging)
 
-        # 1) 资产数量: 7 裸二进制 + 7 归档
+        # 1) 资产数量: 8 裸二进制 + 8 归档
         names = sorted(r["name"] for r in records)
-        if len(records) != 14:
-            eprint("[FAIL] 资产数应为 14 (7 裸二进制 + 7 归档), 实际 %d" % len(records))
+        if len(records) != 16:
+            eprint("[FAIL] 资产数应为 16 (8 裸二进制 + 8 归档), 实际 %d" % len(records))
             ok = False
 
         # 2) 归档内只有一个成员, 且名字是 onenat-client[.exe]
@@ -378,7 +379,7 @@ def selftest():
         shutil.rmtree(tmp, ignore_errors=True)
 
     if ok:
-        print("[OK] 自检通过: 7 平台资产、归档单成员、sha256 清单格式、可复现性 全部正确")
+        print("[OK] 自检通过: 8 平台资产、归档单成员、sha256 清单格式、可复现性 全部正确")
         return 0
     eprint("[FAIL] 自检未通过")
     return 1
@@ -452,7 +453,7 @@ def main(argv=None):
             eprint("         python3 packaging/release_client.py --tag %s --dl-dir /tmp/fake_dl --dry-run" % args.tag)
             return 0
         eprint("[错误] %s" % msg)
-        eprint("       请先执行 `make release-clients` (交叉编译 7 个平台, -tags release)。")
+        eprint("       请先执行 `make release-clients` (交叉编译 8 个平台, -tags release)。")
         return 1
 
     plan, missing, fixtures = collect_plan(dl_dir, allow_missing=args.allow_missing)

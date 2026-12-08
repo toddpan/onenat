@@ -85,7 +85,7 @@ jobs:
 
       # 关键: release-clients 内部把 BUILDTAGS 覆盖成 release,
       # 保证编译出的客户端**不会**跳过服务端证书校验 (debug tag 会跳过)
-      - name: 交叉编译 7 平台客户端 (-tags release)
+      - name: 交叉编译 8 平台客户端 (-tags release)
         run: make release-clients
 
       - name: 产出 Release 资产 (裸二进制 + 归档 + checksums.txt)
