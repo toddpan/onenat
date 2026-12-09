@@ -88,7 +88,39 @@ release-server: server
 # ⇒ 用默认的 debug tag 编出来的客户端会**跳过服务端证书校验** (等于允许中间人),
 #   绝不能对外分发 —— GitHub Release、服务端 /dl/ 端点、一键安装脚本都属于对外分发。
 #   本地调试确实需要跳过校验时, 用下面的 debug-clients 目标 (产物写 dl-debug/, 不进 dl/)。
+#
+# Android 客户端: 必须 cgo + NDK, 不能 CGO_ENABLED=0
+#   Android 没有 /etc/resolv.conf, 域名解析由 netd 提供 (bionic 的 getaddrinfo)。
+#   CGO_ENABLED=0 时 Go 只剩纯 Go 解析器, 读不到 resolv.conf 就回退到 net/dnsconfig.go 的
+#   defaultNS = [127.0.0.1:53, [::1]:53] (net/conf.go 的注释原话: "DNS requests don't work on
+#   Android, so prefer the cgo resolver")。实测静态产物进程能起、但永远连不上服务器:
+#     control recovering from failure dial tcp: lookup <host> on [::1]:53: ... connection refused
+#   ⇒ android 一律用 NDK 工具链开 cgo 编译, 解析走系统 bionic (同时跟随 VPN / 私有 DNS /
+#     分网解析)。产物依赖系统库 libc.so / libdl.so / liblog.so, 不依赖 Termux 之类的前缀,
+#     可由 /system/bin/linker64 显式加载 (app 域不能直接 exec app-data ELF)。
+#     src/ngrok/client/android_nocgo.go 在编译期挡住 android + !cgo 的错误构建方式。
+#
+#   NDK 定位顺序: ANDROID_NDK_HOME > ANDROID_NDK_ROOT > ANDROID_NDK_LATEST_HOME
+#                 > $(ANDROID_HOME)/ndk/<版本号最大者> (macOS / Linux 宿主)
+#   以上都没有时显式指定: make release-clients ANDROID_NDK_HOME=<NDK 目录>
 # ---------------------------------------------------------------------------
+ANDROID_NDK ?= $(firstword $(ANDROID_NDK_HOME) $(ANDROID_NDK_ROOT) $(ANDROID_NDK_LATEST_HOME) \
+	$(lastword $(sort $(wildcard $(ANDROID_HOME)/ndk/*) $(wildcard $(ANDROID_SDK_ROOT)/ndk/*))))
+NDK_HOST_TAG := $(if $(filter Darwin,$(shell uname -s)),darwin-x86_64,$(if $(filter Linux,$(shell uname -s)),linux-x86_64))
+ANDROID_API ?= 24
+ANDROID_CC := $(ANDROID_NDK)/toolchains/llvm/prebuilt/$(NDK_HOST_TAG)/bin/aarch64-linux-android$(ANDROID_API)-clang
+
+# 用法: $(BUILD_ANDROID_CLIENT) <输出路径> ngrok/main/ngrok
+# 先确认 NDK 的 clang 存在: 缺失时给一句可操作的提示, 而不是让 go 吐一屏找不到编译器的报错。
+# release-clients 一次编 8 个平台, 这里必须明确失败, 不能静默少编一个。
+# (用递归展开 '=' 定义, 让 BUILDTAGS 取到目标专属的 release / debug 值。)
+BUILD_ANDROID_CLIENT = @test -x "$(ANDROID_CC)" || { \
+	echo "ERROR: 找不到 Android NDK 的 clang: $(ANDROID_CC)" >&2; \
+	echo "       android 客户端必须用 NDK + cgo 构建 (原因见上方「Android 客户端」)。" >&2; \
+	echo "       请设置 ANDROID_NDK_HOME=<NDK 目录> 后重试。" >&2; \
+	exit 1; }; \
+	GOOS=android GOARCH=arm64 CGO_ENABLED=1 CC=$(ANDROID_CC) $(GO) build -tags '$(BUILDTAGS)' -o
+
 release-clients: BUILDTAGS=release
 release-clients: deps
 	mkdir -p dl
@@ -99,7 +131,7 @@ release-clients: deps
 	GOOS=darwin  GOARCH=amd64 $(GO) build -tags '$(BUILDTAGS)' -o dl/onenat-client_darwin_amd64     ngrok/main/ngrok
 	GOOS=windows GOARCH=amd64 $(GO) build -tags '$(BUILDTAGS)' -o dl/onenat-client_windows_amd64.exe ngrok/main/ngrok
 	GOOS=windows GOARCH=arm64 $(GO) build -tags '$(BUILDTAGS)' -o dl/onenat-client_windows_arm64.exe ngrok/main/ngrok
-	GOOS=android GOARCH=arm64 CGO_ENABLED=0 $(GO) build -tags '$(BUILDTAGS)' -o dl/onenat-client_android_arm64  ngrok/main/ngrok
+	$(BUILD_ANDROID_CLIENT) dl/onenat-client_android_arm64 ngrok/main/ngrok
 
 # 本地调试版客户端 (debug tag ⇒ 跳过服务端证书校验, 仅供自测/联调)
 # 刻意写到 dl-debug/ 而不是 dl/: dl/ 是服务端 /dl/ 端点对外下发的目录,
@@ -114,7 +146,7 @@ debug-clients: deps
 	GOOS=darwin  GOARCH=amd64 $(GO) build -tags '$(BUILDTAGS)' -o dl-debug/onenat-client_darwin_amd64     ngrok/main/ngrok
 	GOOS=windows GOARCH=amd64 $(GO) build -tags '$(BUILDTAGS)' -o dl-debug/onenat-client_windows_amd64.exe ngrok/main/ngrok
 	GOOS=windows GOARCH=arm64 $(GO) build -tags '$(BUILDTAGS)' -o dl-debug/onenat-client_windows_arm64.exe ngrok/main/ngrok
-	GOOS=android GOARCH=arm64 CGO_ENABLED=0 $(GO) build -tags '$(BUILDTAGS)' -o dl-debug/onenat-client_android_arm64  ngrok/main/ngrok
+	$(BUILD_ANDROID_CLIENT) dl-debug/onenat-client_android_arm64 ngrok/main/ngrok
 
 # ---------------------------------------------------------------------------
 # GitHub Release 资产

@@ -11,7 +11,7 @@
 ```bash
 # 1. 编译并准备客户端分发产物
 go build -tags debug -o bin/ngrokd ngrok/main/ngrokd
-make release-clients                     # 产物输出到 ./dl/ (linux/darwin/windows)
+make release-clients                     # 产物输出到 ./dl/ (linux/darwin/windows/android; android 需 NDK)
 
 # 2. 启动服务端(带管理后台, 默认 :18080)
 bash start-onenat.sh                     # 或手动:

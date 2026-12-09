@@ -200,13 +200,30 @@ shasum -a 256 -c checksums.txt    # macOS
 > 内嵌的 `ngrokroot.crt`。仓库的 `make release-clients` 已经强制用 release tag；
 > 本地调试请用 `make debug-clients`（产物写 `dl-debug/`，**不会**进 `dl/`）。
 
+> ⚠️ **android 客户端必须用 Android NDK + cgo 构建，不能 `CGO_ENABLED=0`**。
+> Android 没有 `/etc/resolv.conf`，域名解析由 netd 提供（bionic 的 `getaddrinfo`）；
+> 关掉 cgo 后 Go 只剩纯 Go 解析器，会回退到 `127.0.0.1:53` / `[::1]:53`
+> （`net/dnsconfig.go` 的 `defaultNS`）。静态构建的 android 客户端进程能起、却永远
+> 连不上服务器：
+> `control recovering from failure dial tcp: lookup <host> on [::1]:53: ... connection refused`。
+> Makefile 已固定走 NDK 的 `aarch64-linux-android24-clang`，`src/ngrok/client/android_nocgo.go`
+> 会在编译期挡住 `android + !cgo`。本地构建需要 NDK（CI 的 ubuntu runner 自带）：
+>
+> ```bash
+> make release-clients ANDROID_NDK_HOME=$HOME/Library/Android/sdk/ndk/<版本>   # macOS
+> ```
+>
+> 不传时按 `ANDROID_NDK_ROOT` > `ANDROID_NDK_LATEST_HOME` > `$ANDROID_HOME/ndk/<最新>` 自动定位。
+> 产物依赖系统库 `libc.so` / `libdl.so` / `liblog.so`，可由 `/system/bin/linker64` 显式加载
+> （Android app 域不能直接 exec 应用数据目录里的 ELF）。
+
 ## 发版流程（客户端 Release）
 
 ```bash
 # 0. 依赖 (GOPATH 模式; Go 1.22+ 已移除 GOPATH 下的 'go get', 故用脚本拉取)
 bash packaging/fetch_gopath_deps.sh
 
-# 1. 交叉编译 7 个平台客户端 (-tags release) 到 dl/
+# 1. 交叉编译 8 个平台客户端 (-tags release) 到 dl/ (android 需要 NDK, 见上方说明)
 make release-clients
 
 # 2. 产出 Release 资产 (裸二进制 + 归档 + checksums.txt) 到 dist/release/<tag>/

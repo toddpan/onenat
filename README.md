@@ -178,6 +178,8 @@ go build -tags debug -o bin/ngrokd ngrok/main/ngrokd
 go build -tags debug -o bin/ngrok  ngrok/main/ngrok
 
 # 4. 交叉编译全平台客户端分发包 (输出至 dl/)
+#    android 产物需要 Android NDK (必须 cgo 构建, 原因见 packaging/README.md);
+#    未设 ANDROID_NDK_HOME / ANDROID_HOME 时显式传入: make release-clients ANDROID_NDK_HOME=<NDK 目录>
 make release-clients
 
 # 5. 运行完整单元测试与端到端回归测试 (57 项断言)

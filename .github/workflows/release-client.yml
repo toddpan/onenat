@@ -83,6 +83,24 @@ jobs:
       - name: 拉取 GOPATH 依赖
         run: bash packaging/fetch_gopath_deps.sh
 
+      # android 客户端必须用 NDK + cgo 构建 (Android 没有 /etc/resolv.conf, 静态构建的
+      # Go 解析器够不着 netd, 原因见 Makefile「Android 客户端」)。ubuntu runner 自带 NDK,
+      # 这里把它显式导出成 ANDROID_NDK_HOME 并确认可用——缺失时在这一步就带着明确原因
+      # 失败, 而不是等到 8 平台交叉编译时报一屏编译错误。具体的 aarch64 clang 是否存在
+      # 由 Makefile 的 BUILD_ANDROID_CLIENT 自己校验 (API 级别只在那里定义一处)。
+      - name: 定位 Android NDK
+        run: |
+          set -euo pipefail
+          for ndk in "${ANDROID_NDK_LATEST_HOME:-}" "${ANDROID_NDK_ROOT:-}" "${ANDROID_HOME:-}"/ndk/* "${ANDROID_SDK_ROOT:-}"/ndk/*; do
+            if [ -n "$ndk" ] && [ -x "$ndk/toolchains/llvm/prebuilt/linux-x86_64/bin/clang" ]; then
+              echo "ANDROID_NDK_HOME=$ndk" >> "$GITHUB_ENV"
+              echo "使用 Android NDK: $ndk"
+              exit 0
+            fi
+          done
+          echo "::error::runner 上找不到 Android NDK (android 客户端必须用 NDK + cgo 构建)。"
+          exit 1
+
       # 关键: release-clients 内部把 BUILDTAGS 覆盖成 release,
       # 保证编译出的客户端**不会**跳过服务端证书校验 (debug tag 会跳过)
       - name: 交叉编译 8 平台客户端 (-tags release)
